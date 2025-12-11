@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Pilla Pilla</title>
+  <style>
+    body { font-family: Arial; margin: 0; padding: 10px; }
+    #mapa { height: 70vh; width: 100%; background: #ddd; }
+    button { padding: 10px; margin: 5px; font-size: 16px; }
+  </style>
+</head>
+<body>
+<h2>Pilla Pilla</h2>
+<div>
+  <input id="nombre" placeholder="Tu nombre"><br>
+  <input id="sala" placeholder="Sala"><br>
+  <button onclick="crearSala()">Crear sala</button>
+  <button onclick="unirSala()">Unirse</button>
+</div>
+<br>
+<button onclick="mePillaron()" style="background:red;color:white;">¡ME HAN PILLADO!</button>
+<div id="mapa">Esperando ubicación…</div>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+const SERVER = "http://localhost:3000";
+const socket = io(SERVER);
+let salaActual = null;
+
+function crearSala() {
+  const nombre = document.getElementById("nombre").value;
+  const sala = document.getElementById("sala").value || "sala1";
+  socket.emit("create_room", { salaId: sala, nombre }, (res) => salaActual = res.salaId);
+}
+
+function unirSala() {
+  const nombre = document.getElementById("nombre").value;
+  const sala = document.getElementById("sala").value;
+  socket.emit("join_room", { salaId: sala, nombre }, (res) => {
+    if (res.error) alert(res.error);
+    else salaActual = sala;
+  });
+}
+
+function mePillaron() {
+  if (!salaActual) return alert("Primero únete a una sala");
+  socket.emit("me_pillaron", { salaId: salaActual });
+}
+
+navigator.geolocation.watchPosition(pos => {
+  if (!salaActual) return;
+  socket.emit("pos_update", {
+    salaId: salaActual,
+    lat: pos.coords.latitude,
+    lng: pos.coords.longitude
+  });
+}, err => console.log(err), { enableHighAccuracy: true });
+
+socket.on("state", sala => {
+  document.getElementById("mapa").innerHTML = JSON.stringify(sala.jugadores, null, 2);
+});
+socket.on("player_tagged", d => alert("Jugador pillado: " + d.id));
+socket.on("game_over", d => alert("GANADOR: " + d.winner));
+</script>
+</body>
+</html>
